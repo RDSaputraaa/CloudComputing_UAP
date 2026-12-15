@@ -1,0 +1,71 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kosfinder_app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - kosfinder_net
+
+  web:
+    image: nginx:alpine
+    container_name: kosfinder_web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - kosfinder_net
+
+  db:
+    image: mysql:8.0
+    container_name: kosfinder_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: kosfinder
+      MYSQL_USER: kosfinder
+      MYSQL_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: rootsecret
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootsecret"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - kosfinder_net
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: kosfinder_pma
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_USER: kosfinder
+      PMA_PASSWORD: secret
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - kosfinder_net
+
+volumes:
+  mysql_data:
+
+networks:
+  kosfinder_net:
+    driver: bridge
